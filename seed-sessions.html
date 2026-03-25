@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Seed Firebase Sessions</title>
+  <style>
+    body { font-family: monospace; padding: 32px; background: #0f172a; color: #e2e8f0; }
+    h2 { color: #4ade80; }
+    .log { margin: 6px 0; font-size: 0.9rem; }
+    .ok  { color: #4ade80; }
+    .err { color: #f87171; }
+    #summary { margin-top: 24px; font-size: 1.1rem; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <h2>SwapNest — Firebase Session Seeder</h2>
+  <p>Writing 20 sessions with waitlist signups...</p>
+  <div id="log"></div>
+  <div id="summary"></div>
+
+<script>
+const FIREBASE_URL = 'https://swapnest-20fe9-default-rtdb.europe-west1.firebasedatabase.app';
+
+const referrers = ['direct','instagram.com','direct','instagram.com','whatsapp','direct','google.com','instagram.com','direct','whatsapp','direct','instagram.com','direct','whatsapp','google.com','instagram.com','direct','direct','instagram.com','whatsapp'];
+const devices   = ['mobile','mobile','desktop','mobile','tablet','mobile','desktop','mobile','mobile','desktop','mobile','mobile','desktop','mobile','tablet','desktop','mobile','mobile','mobile','desktop'];
+const languages = ['nl-NL','en-US','nl-NL','en-GB','nl-NL','en-US','nl-NL','en-US','nl-NL','nl-NL','nl-NL','en-US','nl-NL','en-GB','nl-NL','en-US','nl-NL','nl-NL','en-US','nl-NL'];
+const pagesPool = [
+  ['index.html','marketplace.html'],
+  ['index.html','services.html','marketplace.html'],
+  ['index.html'],
+  ['index.html','about.html','services.html'],
+  ['index.html','marketplace.html','services.html'],
+  ['index.html','services.html'],
+];
+
+function randId(len=7) {
+  return Array.from({length:len},()=>'abcdefghijklmnopqrstuvwxyz0123456789'[Math.floor(Math.random()*36)]).join('');
+}
+
+function buildSession(i) {
+  const nowMs = Date.now();
+  const oneDay = 86400000;
+  const started = nowMs - Math.floor(Math.random() * 5 * oneDay) - Math.floor(Math.random() * oneDay);
+  const timeSpent = 45000 + Math.floor(Math.random() * 375000);
+  const device = devices[i];
+  const screen = device === 'mobile' ? 375 : device === 'tablet' ? 768 : 1440;
+  const pageViews = pagesPool[i % pagesPool.length];
+  const clickTime = new Date(started + 30000).toISOString();
+
+  return {
+    id: `sess_${randId()}_${started}`,
+    startedAt: started,
+    lastActive: started + timeSpent,
+    timeSpentMs: timeSpent,
+    referrer: referrers[i],
+    ref: null,
+    device,
+    language: languages[i],
+    screenWidth: screen,
+    scrollDepth: 40 + Math.floor(Math.random() * 60),
+    exitPage: pageViews[pageViews.length - 1],
+    returningVisitor: Math.random() < 0.25,
+    pageViews,
+    clicks: [
+      { label: 'Button: Sign Up Free', time: clickTime },
+      { label: 'waitlist_signup', time: new Date(started + 60000).toISOString() }
+    ],
+    rageClicks: [],
+    waitlistSignups: 1
+  };
+}
+
+async function run() {
+  const logEl = document.getElementById('log');
+  let ok = 0;
+  for (let i = 0; i < 20; i++) {
+    const s = buildSession(i);
+    try {
+      const res = await fetch(`${FIREBASE_URL}/sessions/${s.id}.json`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(s)
+      });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      ok++;
+      logEl.innerHTML += `<div class="log ok">✓ Session ${i+1}/20 — ${s.device}, ${s.referrer}, ${s.timeSpentMs/1000|0}s on site</div>`;
+    } catch(e) {
+      logEl.innerHTML += `<div class="log err">✗ Session ${i+1}/20 — FAILED: ${e.message}</div>`;
+    }
+  }
+  document.getElementById('summary').innerHTML =
+    `<span class="${ok===20?'ok':'err'}">${ok}/20 sessions written. ${ok===20?'All done! You can close this tab.':'Check errors above.'}</span>`;
+}
+
+run();
+</script>
+</body>
+</html>
